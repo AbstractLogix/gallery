@@ -34,6 +34,12 @@ The JS tool returns normalized line items and extraction warnings.
 
 Use the JS output as the source of truth for extraction fields, then classify each item using HS rules.
 
+## Invoice privacy and OCR service
+
+The script sends an invoice image or PDF supplied as base64, or its URL, to the external OCR.Space API only when an OCR API key is supplied. Do not claim that OCR.Space does not retain or otherwise process the document; its service terms govern that handling.
+
+Before providing the OCR secret with a document or URL, tell the user that the document or URL will be sent to OCR.Space and confirm they want that processing when their authorization is not already clear. Do not send confidential invoices unless the user has authorized external OCR processing. If they prefer not to upload it, omit the OCR secret and ask them to provide OCR text; without the secret, the script uses supplied text and does not make an OCR API request.
+
 ## Classification rules
 
 Classify each line item by objective characteristics:
