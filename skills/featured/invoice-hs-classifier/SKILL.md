@@ -30,6 +30,8 @@ Pass `data` as a JSON string with this schema:
 
 If only free-text OCR content is available, call `run_js` with `ocr_text` only and keep script name as `index.html`.
 
+Set `external_ocr_consent` to `true` only after the user authorizes sending the file or URL to OCR.Space. Otherwise omit the OCR secret and use supplied text. URL sources must use a public HTTPS address.
+
 The JS tool returns normalized line items and extraction warnings.
 
 Use the JS output as the source of truth for extraction fields, then classify each item using HS rules.
