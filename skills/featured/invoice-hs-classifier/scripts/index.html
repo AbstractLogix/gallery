@@ -52,36 +52,18 @@
       }
 
       function detectOrigin(text) {
-        function normalizeCountryCandidate(rawValue) {
-          const stopWords = new Set([
-            "fob",
-            "cif",
-            "exw",
-            "ddp",
-            "ddu",
-            "incoterms",
-            "invoice",
-            "ref",
-            "reference",
-            "po",
-          ]);
-          const tokens = String(rawValue || "")
-            .split(/\s+/)
-            .map((token) => token.replace(/[^A-Za-z]/g, ""))
-            .filter(Boolean);
-          const out = [];
-          for (const token of tokens) {
-            if (stopWords.has(token.toLowerCase())) break;
-            out.push(token);
-            if (out.length >= 3) break;
-          }
-          return out.join(" ").trim();
-        }
-
-        const match = (text || "").match(
-          /(?:country of origin|made in)\s*[-:]?\s*([A-Za-z][A-Za-z .-]{1,60})|\borigin\b\s*[-:]\s*([A-Za-z][A-Za-z .-]{1,60})/i,
+        const match = String(text || "").match(
+          /\b(?:country of origin|made in|origin)\s*(?:[:=-]\s*)?([A-Za-z][A-Za-z .'-]{1,60}?)(?=\s*(?:\d|[$€£|,;]|$)|\s+(?:fob|cif|exw|ddp|ddu)\b)/i,
         );
-        return normalizeCountryCandidate(match?.[1] || match?.[2] || "");
+        if (!match) return "";
+        const candidate = match[1].trim();
+        const codes = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split(" ");
+        const display = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
+        const names = new Set(codes.map((c) => display.of(c)?.toLowerCase()).filter(Boolean));
+        const aliases = new Map([["usa", "United States"], ["united states of america", "United States"], ["uk", "United Kingdom"], ["south korea", "South Korea"]]);
+        if (aliases.has(candidate.toLowerCase())) return aliases.get(candidate.toLowerCase());
+        if (candidate === candidate.toUpperCase() && codes.includes(candidate)) return display.of(candidate) || "";
+        return names.has(candidate.toLowerCase()) ? candidate : "";
       }
 
       function isVagueDescription(text) {
@@ -358,6 +340,27 @@
             confidence: null,
             warnings: ["Used supplied ocr_text because no file source was provided."],
           };
+        }
+
+        if (payload.external_ocr_consent !== true) {
+          return {
+            text: payload.ocr_text || "", pages: 0, confidence: null,
+            warnings: ["External OCR requires explicit user consent; used supplied ocr_text only."],
+          };
+        }
+        if (sourceUrl) {
+          try {
+            const url = new URL(sourceUrl);
+            const host = url.hostname.toLowerCase();
+            if (url.protocol !== "https:" || url.username || url.password ||
+                !host.includes(".") || /^[0-9.]+$/.test(host) || host.includes(":") ||
+                /\.(?:localhost|local|internal|lan)$/.test(host)) throw new Error("Invalid URL");
+          } catch {
+            return {
+              text: payload.ocr_text || "", pages: 0, confidence: null,
+              warnings: ["External OCR requires a public HTTPS URL."],
+            };
+          }
         }
 
         try {
